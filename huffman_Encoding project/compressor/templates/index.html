@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Huffman Compressor • State-of-the-Art Data Compression System</title>
+    <meta name="description" content="An interactive, high-fidelity Huffman Coding and data compression dashboard. Visualize Huffman Trees dynamically, evaluate coding efficiency, and compress files into true binary formats.">
+    <!-- Google Fonts & FontAwesome -->
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+
+    <div class="container">
+        <!-- Dashboard Header -->
+        <header>
+            <div class="logo-section">
+                <h1>
+                    <span class="logo-dot"></span>
+                    HUFFMAN ENGINE
+                </h1>
+                <p class="subtitle">Optimal Entropy Coding & Lossless Binary Compression System</p>
+            </div>
+            
+            <nav class="tabs-navigation" aria-label="Main Navigation">
+                <button type="button" id="tab-btn-playground" class="tab-btn active" onclick="switchTab('playground')">
+                    <i class="fa-solid fa-gamepad"></i> Interactive Playground
+                </button>
+                <button type="button" id="tab-btn-file" class="tab-btn" onclick="switchTab('file')">
+                    <i class="fa-solid fa-file-zipper"></i> File Compressor
+                </button>
+                <button type="button" id="tab-btn-edu" class="tab-btn" onclick="switchTab('edu')">
+                    <i class="fa-solid fa-graduation-cap"></i> How It Works
+                </button>
+            </nav>
+        </header>
+
+        <!-- Dynamic Statistics Row -->
+        <section class="stats-grid" aria-label="Compression Statistics Dashboard">
+            <div class="stat-card glass-panel" id="stat-original-size">
+                <span class="stat-label">Original Size</span>
+                <span class="stat-value neon-pink" id="val-original-size">0 B</span>
+                <span class="stat-subtext" id="sub-original-bits">0 bits</span>
+            </div>
+            <div class="stat-card glass-panel" id="stat-compressed-size">
+                <span class="stat-label">Compressed Size</span>
+                <span class="stat-value neon-green" id="val-compressed-size">0 B</span>
+                <span class="stat-subtext" id="sub-compressed-bits">0 bits</span>
+            </div>
+            <div class="stat-card glass-panel" id="stat-saving">
+                <span class="stat-label">Space Saved</span>
+                <span class="stat-value neon-blue" id="val-space-saved">0.0%</span>
+                <span class="stat-subtext" id="sub-space-ratio">Ratio: 1.0x</span>
+            </div>
+            <div class="stat-card glass-panel" id="stat-entropy">
+                <span class="stat-label">Coding Efficiency</span>
+                <span class="stat-value" id="val-efficiency" style="color: var(--accent-violet); text-shadow: 0 0 10px rgba(139, 92, 246, 0.2);">0.0%</span>
+                <span class="stat-subtext" id="sub-entropy">Entropy: 0.0000 bits/char</span>
+            </div>
+        </section>
+
+        <!-- TAB 1: INTERACTIVE PLAYGROUND -->
+        <main id="tab-content-playground" class="tab-content active">
+            <div class="dashboard-grid">
+                
+                <!-- Left Control Panel -->
+                <section class="glass-panel glow-blue" aria-label="Input Controls">
+                    <div class="card-header">
+                        <h2 class="card-title">
+                            <i class="fa-solid fa-keyboard"></i> Source Text input
+                        </h2>
+                        <button type="button" class="btn-secondary" id="btn-load-sample" onclick="loadSampleText()">
+                            <i class="fa-solid fa-wand-magic-sparkles"></i> Try Sample
+                        </button>
+                    </div>
+                    <div class="card-body">
+                        <div class="form-group">
+                            <label for="playground-textarea" class="form-label">Plain Text to Encode</label>
+                            <textarea id="playground-textarea" class="textarea-input" placeholder="Type or paste text here to see real-time frequency analysis and Huffman Tree construction..."></textarea>
+                            <div class="char-counter"><span id="char-count">0</span> characters</div>
+                        </div>
+                        
+                        <button type="button" id="btn-compress-playground" class="btn-primary" onclick="compressPlaygroundText()">
+                            <i class="fa-solid fa-bolt"></i> Construct Huffman Codes
+                        </button>
+                    </div>
+                </section>
+
+                <!-- Right Visualization viewport -->
+                <section class="glass-panel" id="tree-visualization-section" aria-label="Tree Visualization Viewport">
+                    <div class="card-header">
+                        <h2 class="card-title">
+                            <i class="fa-solid fa-network-wired"></i> Huffman Tree Visualization
+                        </h2>
+                        <div style="display: flex; gap: 0.5rem;">
+                            <button type="button" class="btn-secondary" onclick="zoomTree(1.2)" title="Zoom In">
+                                <i class="fa-solid fa-magnifying-glass-plus"></i>
+                            </button>
+                            <button type="button" class="btn-secondary" onclick="zoomTree(0.8)" title="Zoom Out">
+                                <i class="fa-solid fa-magnifying-glass-minus"></i>
+                            </button>
+                            <button type="button" class="btn-secondary" onclick="resetTreeZoom()" title="Reset View">
+                                <i class="fa-solid fa-arrows-to-eye"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="card-body visualization-panel">
+                        <div class="canvas-container" id="tree-canvas-container">
+                            <div class="empty-state" id="visualization-empty-state">
+                                <i class="fa-solid fa-circle-nodes"></i>
+                                <h3>No Tree Constructed Yet</h3>
+                                <p>Input some text and click "Construct Huffman Codes" to see the visual prefix-tree layout.</p>
+                            </div>
+                            <!-- Live SVG elements loaded dynamically -->
+                            <svg id="huffman-svg-viewport" class="huffman-svg" style="display: none;">
+                                <g id="huffman-svg-group"></g>
+                            </svg>
+                        </div>
+                    </div>
+                </section>
+
+            </div>
+
+            <!-- Frequencies and Codes Data Panel -->
+            <section class="data-panel-grid" id="data-tables-section" style="display: none;">
+                <!-- Left: Frequency table -->
+                <div class="glass-panel">
+                    <div class="card-header">
+                        <h2 class="card-title">
+                            <i class="fa-solid fa-chart-bar"></i> Character Frequency mapping
+                        </h2>
+                    </div>
+                    <div class="card-body" style="padding: 1rem;">
+                        <div class="table-wrapper">
+                            <table class="custom-table" id="table-frequencies">
+                                <thead>
+                                    <tr>
+                                        <th>Character</th>
+                                        <th>Frequency</th>
+                                        <th>Probability</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <!-- Populated via Javascript -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right: Code mappings table -->
+                <div class="glass-panel">
+                    <div class="card-header">
+                        <h2 class="card-title">
+                            <i class="fa-solid fa-key"></i> Generated Prefix Codes
+                        </h2>
+                    </div>
+                    <div class="card-body" style="padding: 1rem;">
+                        <div class="table-wrapper">
+                            <table class="custom-table" id="table-codes">
+                                <thead>
+                                    <tr>
+                                        <th>Character</th>
+                                        <th>Huffman Code</th>
+                                        <th>Bits Saved</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <!-- Populated via Javascript -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Encoded Bitstring Panel -->
+            <section class="glass-panel m-t-2" id="bitstring-output-panel" style="display: none;">
+                <div class="card-header">
+                    <h2 class="card-title">
+                        <i class="fa-solid fa-code"></i> Encoded Bitstream
+                    </h2>
+                    <button type="button" class="btn-secondary" id="btn-copy-bits" onclick="copyBitstring()">
+                        <i class="fa-solid fa-copy"></i> Copy Bitstring
+                    </button>
+                </div>
+                <div class="card-body">
+                    <div class="binary-output-container">
+                        <div class="binary-output-header">
+                            <span class="stat-label">Packed Bitstream Payload</span>
+                            <span class="stat-subtext" id="bitstream-header-info">0 bits</span>
+                        </div>
+                        <div class="binary-scroll" id="bitstring-view">
+                            <!-- Bitstream -->
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <!-- TAB 2: FILE COMPRESSOR -->
+        <main id="tab-content-file" class="tab-content">
+            <div class="dashboard-grid" style="grid-template-columns: 1fr 1fr; gap: 1.5rem;">
+                
+                <!-- Left Panel: Compress File -->
+                <section class="glass-panel">
+                    <div class="card-header">
+                        <h2 class="card-title">
+                            <i class="fa-solid fa-file-arrow-up" style="color: var(--accent-pink);"></i> Compress Text File (.txt)
+                        </h2>
+                    </div>
+                    <div class="card-body">
+                        <div class="drop-zone" id="drop-zone-compress" onclick="triggerFileInput('input-file-compress')">
+                            <i class="fa-solid fa-cloud-arrow-up"></i>
+                            <div class="drop-zone-text">Drag & Drop `.txt` file or <span>browse files</span></div>
+                            <div class="stat-subtext">Must be a standard plain-text file</div>
+                            <input type="file" id="input-file-compress" class="file-input" accept=".txt" onchange="handleFileSelected(this, 'compress')">
+                        </div>
+                        
+                        <div class="active-file-card" id="file-card-compress" style="display: none;">
+                            <div class="file-details">
+                                <i class="fa-regular fa-file-lines"></i>
+                                <div>
+                                    <div class="file-name" id="file-name-compress">-</div>
+                                    <div class="file-size" id="file-size-compress">-</div>
+                                </div>
+                            </div>
+                            <button type="button" class="remove-file-btn" onclick="clearFile('compress')">
+                                <i class="fa-solid fa-trash-can"></i>
+                            </button>
+                        </div>
+                        
+                        <button type="button" id="btn-run-file-compress" class="btn-primary m-t-2" style="display: none;" onclick="runFileCompression()">
+                            <i class="fa-solid fa-file-zipper"></i> Compress to Binary (.huff)
+                        </button>
+                        
+                        <!-- File compression results box -->
+                        <div class="file-results-box" id="file-results-compress" style="display: none;">
+                            <div class="flex-between">
+                                <span class="card-title" style="font-size: 0.95rem;">
+                                    <i class="fa-solid fa-square-check" style="color: var(--accent-green);"></i> Compression Complete!
+                                </span>
+                                <button type="button" class="btn-secondary" id="btn-download-huff">
+                                    <i class="fa-solid fa-download"></i> Download .huff File
+                                </button>
+                            </div>
+                            
+                            <div class="comparison-bar-container">
+                                <div class="comparison-bar-labels">
+                                    <span>Original File: <b id="lbl-file-orig-size">-</b></span>
+                                    <span>Compressed: <b id="lbl-file-comp-size">-</b></span>
+                                </div>
+                                <div class="comparison-bar">
+                                    <div class="bar-fill original" style="width: 100%;"></div>
+                                    <div class="bar-fill compressed" id="bar-file-ratio" style="width: 50%;"></div>
+                                </div>
+                                <div class="stat-subtext" style="text-align: center; font-weight: 600;" id="lbl-file-savings-percent">
+                                    File size reduced by 0.00%
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Right Panel: Decompress File -->
+                <section class="glass-panel">
+                    <div class="card-header">
+                        <h2 class="card-title">
+                            <i class="fa-solid fa-file-arrow-down" style="color: var(--accent-green);"></i> Decompress Huffman File (.huff)
+                        </h2>
+                    </div>
+                    <div class="card-body">
+                        <div class="drop-zone" id="drop-zone-decompress" onclick="triggerFileInput('input-file-decompress')">
+                            <i class="fa-solid fa-cloud-arrow-down" style="color: var(--accent-green);"></i>
+                            <div class="drop-zone-text">Drag & Drop `.huff` file or <span>browse files</span></div>
+                            <div class="stat-subtext">Must be a file previously encoded by this engine</div>
+                            <input type="file" id="input-file-decompress" class="file-input" accept=".huff" onchange="handleFileSelected(this, 'decompress')">
+                        </div>
+                        
+                        <div class="active-file-card" id="file-card-decompress" style="display: none;">
+                            <div class="file-details">
+                                <i class="fa-regular fa-file-zipper" style="color: var(--accent-green);"></i>
+                                <div>
+                                    <div class="file-name" id="file-name-decompress">-</div>
+                                    <div class="file-size" id="file-size-decompress">-</div>
+                                </div>
+                            </div>
+                            <button type="button" class="remove-file-btn" onclick="clearFile('decompress')">
+                                <i class="fa-solid fa-trash-can"></i>
+                            </button>
+                        </div>
+                        
+                        <button type="button" id="btn-run-file-decompress" class="btn-primary m-t-2" style="background: linear-gradient(135deg, var(--accent-green) 0%, var(--accent-blue) 100%); display: none;" onclick="runFileDecompression()">
+                            <i class="fa-solid fa-unlock-keyhole"></i> Extract Plain Text
+                        </button>
+                        
+                        <!-- File decompression results box -->
+                        <div class="file-results-box" id="file-results-decompress" style="display: none;">
+                            <div class="flex-between">
+                                <span class="card-title" style="font-size: 0.95rem;">
+                                    <i class="fa-solid fa-circle-check" style="color: var(--accent-green);"></i> Extraction Successful!
+                                </span>
+                                <button type="button" class="btn-secondary" id="btn-download-txt">
+                                    <i class="fa-solid fa-download"></i> Download .txt File
+                                </button>
+                            </div>
+                            <div class="binary-output-container m-t-2">
+                                <div class="binary-output-header">
+                                    <span class="stat-label">Decompressed Text Preview</span>
+                                    <span class="stat-subtext" id="lbl-decompress-preview-len">0 chars</span>
+                                </div>
+                                <div class="binary-scroll" id="text-decompress-preview" style="color: #fff; font-family: var(--font-sans); max-height: 150px;">
+                                    <!-- Decoded Text -->
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+            </div>
+        </main>
+
+        <!-- TAB 3: HOW IT WORKS -->
+        <main id="tab-content-edu" class="tab-content">
+            <section class="glass-panel info-section">
+                <div class="info-header">
+                    <h2>Huffman Coding Mathematics & Architecture</h2>
+                    <p class="subtitle">Explaining greedy priority queues, optimal codes, and binary packing.</p>
+                </div>
+                <div class="info-content">
+                    <div class="info-text">
+                        <h3>The Huffman Algorithm</h3>
+                        <p>
+                            Huffman coding is an optimal prefix code algorithm used for lossless data compression. It assigns variable-length codes to input characters based on their frequencies. The most frequent characters get the shortest codes (fewer bits), while the least frequent characters get longer codes, minimizing the total number of bits required to transmit the source.
+                        </p>
+                        
+                        <h3>Step-by-Step Tree Construction</h3>
+                        <p>
+                            1. <b>Frequency Counting:</b> First, the frequencies of every character in the source text are calculated.<br>
+                            2. <b>Min-Heap Queue:</b> We initialize a priority queue (min-heap) where every character is added as a leaf node with its frequency as priority.<br>
+                            3. <b>Greedy Combinations:</b> In each step, we pop the two nodes with the lowest frequencies. We create a new internal parent node with a frequency equal to the sum of the two child nodes, and push this parent node back into the queue.<br>
+                            4. <b>Prefix Codes Generation:</b> This continues until a single root node remains. We then traverse the tree from the root to each leaf. Every left branch represents a <code>0</code> and every right branch represents a <code>1</code>.
+                        </p>
+
+                        <h3>Shannon Entropy vs. Huffman Efficiency</h3>
+                        <p>
+                            <b>Shannon Entropy ($H(X)$)</b> represents the absolute physical limit of lossless compression for an independent, identically distributed source. It defines the minimum average number of bits required to represent each character in the source:
+                            $$H(X) = - \sum_{i} P(x_i) \log_2 P(x_i)$$
+                            <b>Average Code Length ($L$)</b> is the weighted sum of our code bitlengths based on probabilities:
+                            $$L = \sum_{i} P(x_i) \cdot \text{len}(\text{code}(x_i))$$
+                            The <b>Coding Efficiency ($\eta$)</b> is the ratio of Shannon Entropy to the Average Code Length:
+                            $$\eta = \frac{H(X)}{L} \times 100\%$$
+                            Huffman Coding is optimal because it achieves an efficiency extremely close (and often equal) to 100%.
+                        </p>
+
+                        <h3>Real Binary File Packing (.huff)</h3>
+                        <p>
+                            Many text compression tutorials simply write out a text file filled with <code>"0"</code> and <code>"1"</code> characters. This actually increases the file size by 800% because every individual <code>0</code> or <code>1</code> character takes up a full 8-bit byte of disk space!
+                        </p>
+                        <p>
+                            Our system implements a <b>Real Binary Packaging Format</b>:
+                            1. <b>Bit Packing:</b> We pack every sequence of 8 bit characters (like <code>'10100101'</code>) into a single 8-bit byte. Any remaining trailing bits are padded with zeroes, and the padding count is recorded.<br>
+                            2. <b>File Packaging:</b> We build a binary layout consisting of a Magic Number header (<code>'HUFF'</code>), a 4-byte big-endian integer representing the length of the serialization header, a JSON metadata segment (storing the frequency table and padding bit count), and finally the packed binary payload.
+                        </p>
+                    </div>
+
+                    <aside class="info-card">
+                        <h4>Compression Magic</h4>
+                        <ul>
+                            <li><b>Lossless:</b> Completely reversible. Decompressed files are identical byte-for-byte to their original source.</li>
+                            <li><b>Greedy Min-Heap:</b> Guarantees optimal codes for single character coding (Shannon-Fano coding is sub-optimal).</li>
+                            <li><b>Prefix Free:</b> No character code is a prefix of another code. This allows instant streaming decoding without lookahead separators!</li>
+                            <li><b>Disk Space Reduction:</b> Standard English paragraphs typically save 40% to 50% of storage space.</li>
+                        </ul>
+                    </aside>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Scripts -->
+    <script src="app.js"></script>
+    
+    <!-- Render LaTeX formula support -->
+    <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</body>
+</html>
